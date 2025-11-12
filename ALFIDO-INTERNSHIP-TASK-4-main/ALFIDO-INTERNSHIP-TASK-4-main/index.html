@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Todoist-style To‑Do List (Mini)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f4f6fb;
+      --card:#ffffff;
+      --muted:#8b97a8;
+      --accent:#5b6cff;
+      --success:#22c55e;
+      --danger:#ff6b6b;
+      --low:#7dd3fc;
+      --med:#fce38a;
+      --high:#ffadad;
+      --glass: rgba(255,255,255,0.6);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{background:linear-gradient(180deg,#e9f2ff 0%,var(--bg) 60%);display:flex;align-items:center;justify-content:center;padding:32px}
+
+    .app {
+      width:100%;max-width:980px;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(22,31,60,0.12);overflow:hidden;display:grid;grid-template-columns:320px 1fr;min-height:560px
+    }
+
+    /* Sidebar */
+    .side{padding:18px 16px;border-right:1px solid #eef3fb;background:linear-gradient(180deg,rgba(91,108,255,0.03),transparent)}
+    .brand{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+    .logo{height:36px;width:36px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#4bd3ff);display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+    .brand h1{font-size:18px;margin:0}
+    .date-brief{font-size:12px;color:var(--muted);margin-top:6px}
+
+    .summary{margin-top:18px;background:linear-gradient(90deg,rgba(91,108,255,0.06),transparent);padding:12px;border-radius:10px}
+    .summary .stat{display:flex;justify-content:space-between;font-weight:600}
+    .filters{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+    .filters button{background:transparent;border:0;padding:8px 10px;border-radius:8px;cursor:pointer;text-align:left;color:#344055}
+    .filters button.active{background:var(--glass);box-shadow:inset 0 -1px 0 rgba(0,0,0,0.02)}
+
+    .side-footer{position:absolute;left:18px;bottom:18px;font-size:12px;color:var(--muted)}
+
+    /* Main */
+    .main{padding:18px 20px}
+    .top-bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .top-left{display:flex;flex-direction:column}
+    .title{font-size:20px;margin:0}
+    .subtitle{color:var(--muted);font-size:13px}
+
+    .add-row{display:flex;gap:10px;margin-top:16px}
+    .add-row input[type="text"], .add-row input[type="date"], .add-row select{padding:10px 12px;border-radius:10px;border:1px solid #e6eef8;outline:none;font-size:14px}
+    .add-row input[type="text"]{flex:1}
+    .add-row button{padding:10px 14px;border-radius:10px;border:0;background:linear-gradient(90deg,var(--accent),#4bd3ff);color:white;cursor:pointer;font-weight:600}
+
+    .controls{display:flex;align-items:center;gap:10px;margin-top:12px}
+    .controls select{padding:8px;border-radius:8px;border:1px solid #e6eef8}
+
+    .list{margin-top:18px}
+    .task{display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;background:white;border:1px solid #f0f4fb;margin-bottom:10px;transition:transform .12s ease,box-shadow .12s}
+    .task:hover{transform:translateY(-4px);box-shadow:0 8px 20px rgba(21,30,50,0.06)}
+    .task .left{display:flex;align-items:center;gap:12px;flex:1}
+    .priority-flag{width:8px;height:44px;border-radius:6px}
+    .check{width:18px;height:18px;border-radius:6px;border:2px solid #dfe9f9;display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .check.checked{background:linear-gradient(90deg,var(--accent),#4bd3ff);border:0;color:white}
+    .task .meta{display:flex;flex-direction:column}
+    .task .meta .task-title{font-weight:600}
+    .task .meta .task-sub{font-size:12px;color:var(--muted);margin-top:4px}
+
+    .actions{display:flex;gap:8px}
+    .small-btn{padding:8px;border-radius:8px;border:0;background:#f4f6fb;cursor:pointer}
+
+    .empty{padding:24px;text-align:center;color:var(--muted);border-radius:10px;background:linear-gradient(90deg,transparent,transparent)}
+
+    .due-soon{font-weight:700;color:var(--danger)}
+
+    /* progress */
+    .progress-wrap{margin-top:18px}
+    .progress{height:10px;background:#f0f4fb;border-radius:999px;overflow:hidden}
+    .progress > span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#4bd3ff);width:0%;transition:width .4s ease}
+
+    /* small screens */
+    @media (max-width:880px){
+      .app{grid-template-columns:1fr}
+      .side{display:none}
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <aside class="side">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <h1>Mini Todoist</h1>
+          <div class="date-brief" id="sidebar-date">--</div>
+        </div>
+      </div>
+
+      <div class="summary">
+        <div class="stat"><span>Tasks</span><span id="stat-total">0</span></div>
+        <div style="height:8px"></div>
+        <div class="stat"><span>Completed</span><span id="stat-completed">0</span></div>
+      </div>
+
+      <div class="filters" style="margin-top:18px">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="active">Active</button>
+        <button class="filter-btn" data-filter="completed">Completed</button>
+      </div>
+
+      <div style="height:20px"></div>
+      <div class="filters">
+        <button class="sort-btn" data-sort="date">Sort: Due date</button>
+        <button class="sort-btn" data-sort="priority">Sort: Priority</button>
+      </div>
+
+      <div class="side-footer">Built with ❤️ — Save data locally</div>
+    </aside>
+
+    <main class="main">
+      <div class="top-bar">
+        <div class="top-left">
+          <p class="title">My Tasks</p>
+          <p class="subtitle">A mini Todoist-like app — local storage, priorities, due dates</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="font-size:13px;color:var(--muted)" id="today-display"></div>
+        </div>
+      </div>
+
+      <div class="add-row" role="region" aria-label="Add task">
+        <input id="task-title" type="text" placeholder="Add a task — e.g. Finish IoT report" aria-label="Task title">
+        <input id="task-date" type="date" aria-label="Due date">
+        <select id="task-priority" aria-label="Priority">
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select>
+        <button id="add-task-btn">Add</button>
+      </div>
+
+      <div class="controls">
+        <select id="view-select">
+          <option value="list">List view</option>
+          <option value="today">Due today</option>
+          <option value="week">Due this week</option>
+        </select>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:12px">
+          <div style="font-size:13px;color:var(--muted)" id="counter">0 tasks</div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)">
+          <div>Progress</div>
+          <div id="progress-percent">0%</div>
+        </div>
+        <div class="progress"><span id="progress-bar"></span></div>
+      </div>
+
+      <section class="list" id="task-list" aria-live="polite">
+        <div class="empty" id="empty-msg">No tasks yet — add one above 🚀</div>
+      </section>
+    </main>
+  </div>
+
+  <template id="task-template">
+    <article class="task">
+      <div class="left">
+        <div class="priority-flag"></div>
+        <div class="check" role="button" aria-pressed="false"></div>
+        <div class="meta">
+          <div class="task-title"></div>
+          <div class="task-sub"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="small-btn edit-btn">Edit</button>
+        <button class="small-btn delete-btn">Delete</button>
+      </div>
+    </article>
+  </template>
+
+  <script>
+    // Mini Todoist-like app
+    const STORAGE_KEY = 'mini_todoist_tasks_v1';
+
+    // Utilities
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+    // Elements
+    const todayDisplay = $('#today-display');
+    const sidebarDate = $('#sidebar-date');
+    const addBtn = $('#add-task-btn');
+    const titleInput = $('#task-title');
+    const dateInput = $('#task-date');
+    const prInput = $('#task-priority');
+    const taskListEl = $('#task-list');
+    const emptyMsg = $('#empty-msg');
+    const taskTemplate = $('#task-template');
+    const statTotal = $('#stat-total');
+    const statCompleted = $('#stat-completed');
+    const counter = $('#counter');
+    const progressBar = $('#progress-bar');
+    const progressPercent = $('#progress-percent');
+
+    // State
+    let tasks = []; // {id, title, due (YYYY-MM-DD|null), priority: low|medium|high, done:boolean, created}
+    let filter = 'all';
+    let sortBy = 'date';
+
+    // Init
+    function init(){
+      setToday();
+      load();
+      bindUI();
+      render();
+    }
+
+    function setToday(){
+      const d = new Date();
+      const opts = {weekday:'long', month:'short', day:'numeric'};
+      todayDisplay.textContent = d.toLocaleDateString(undefined, opts);
+      sidebarDate.textContent = d.toLocaleDateString();
+    }
+
+    function bindUI(){
+      addBtn.addEventListener('click', handleAdd);
+      titleInput.addEventListener('keypress', e=>{ if(e.key==='Enter') handleAdd(); });
+      $$('.filter-btn').forEach(b=>b.addEventListener('click', e=>{
+        $$('.filter-btn').forEach(x=>x.classList.remove('active'));
+        e.currentTarget.classList.add('active');
+        filter = e.currentTarget.dataset.filter; render();
+      }));
+      $$('.sort-btn').forEach(b=>b.addEventListener('click', e=>{
+        sortBy = e.currentTarget.dataset.sort; render();
+      }));
+      $('#view-select').addEventListener('change', e=>{ render(); });
+    }
+
+    // Storage
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+    function load(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        tasks = raw ? JSON.parse(raw) : [];
+      }catch(e){ tasks = []; }
+    }
+
+    function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+    // Add
+    function handleAdd(){
+      const title = titleInput.value.trim();
+      if(!title) return shake(titleInput);
+      const due = dateInput.value || null;
+      const priority = prInput.value || 'low';
+      const t = {id:uid(), title, due, priority, done:false, created:new Date().toISOString()};
+      tasks.push(t);
+      save();
+      titleInput.value=''; dateInput.value=''; prInput.value='low';
+      render(true);
+    }
+
+    function shake(el){ el.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:250}); }
+
+    // Render
+    function render(jump=false){
+      // filter
+      const view = $('#view-select').value;
+      let visible = tasks.slice();
+
+      if(filter==='active') visible = visible.filter(t=>!t.done);
+      if(filter==='completed') visible = visible.filter(t=>t.done);
+
+      if(view==='today'){
+        const today = (new Date()).toISOString().slice(0,10);
+        visible = visible.filter(t=>t.due===today);
+      } else if(view==='week'){
+        const now = new Date();
+        const end = new Date(); end.setDate(now.getDate()+7);
+        visible = visible.filter(t=>t.due && new Date(t.due) >= now && new Date(t.due) <= end);
+      }
+
+      // sort
+      if(sortBy==='date'){
+        visible.sort((a,b)=>{
+          if(!a.due && !b.due) return 0;
+          if(!a.due) return 1;
+          if(!b.due) return -1;
+          return new Date(a.due) - new Date(b.due);
+        });
+      } else if(sortBy==='priority'){
+        const map = {high:0, medium:1, low:2};
+        visible.sort((a,b)=>map[a.priority]-map[b.priority]);
+      }
+
+      // clear
+      taskListEl.innerHTML='';
+
+      if(visible.length===0){ emptyMsg.style.display='block'; } else { emptyMsg.style.display='none'; }
+
+      visible.forEach(t=>{
+        const node = taskTemplate.content.cloneNode(true);
+        const art = node.querySelector('.task');
+        const flag = node.querySelector('.priority-flag');
+        const chk = node.querySelector('.check');
+        const title = node.querySelector('.task-title');
+        const sub = node.querySelector('.task-sub');
+        const editBtn = node.querySelector('.edit-btn');
+        const delBtn = node.querySelector('.delete-btn');
+
+        // priority color
+        const pcolor = t.priority==='low'? 'var(--low)': t.priority==='medium'? 'var(--med)': 'var(--high)';
+        flag.style.background = pcolor;
+
+        // checked
+        if(t.done){ chk.classList.add('checked'); chk.setAttribute('aria-pressed','true'); title.style.textDecoration='line-through'; title.style.opacity='0.6'; }
+
+        title.textContent = t.title;
+        const dueText = t.due ? `Due: ${formatDateReadable(t.due)}` : 'No due date';
+        sub.textContent = dueText + (t.done ? ' • Completed' : '');
+        if(!t.done && t.due && isDueSoon(t.due)) title.classList.add('due-soon');
+
+        // events
+        chk.addEventListener('click', ()=>{
+          toggleDone(t.id);
+        });
+        delBtn.addEventListener('click', ()=>{ deleteTask(t.id); });
+        editBtn.addEventListener('click', ()=>{ openEditPrompt(t.id); });
+
+        taskListEl.appendChild(node);
+      });
+
+      // stats
+      statTotal.textContent = tasks.length;
+      statCompleted.textContent = tasks.filter(t=>t.done).length;
+      counter.textContent = `${visible.length} ${visible.length===1?'task':'tasks'}`;
+      updateProgress();
+
+      if(jump){ const first = taskListEl.querySelector('.task'); if(first) first.scrollIntoView({behavior:'smooth'}); }
+    }
+
+    function formatDateReadable(d){
+      try{ const dt = new Date(d); const opts={month:'short', day:'numeric'}; return dt.toLocaleDateString(undefined,opts); }catch(e){return d}
+    }
+
+    function isDueSoon(d){
+      const today = new Date(); const due = new Date(d);
+      const diff = (due - today)/(1000*60*60*24);
+      return diff >=0 && diff < 2; // within 48 hours
+    }
+
+    // Actions
+    function toggleDone(id){
+      const i = tasks.findIndex(t=>t.id===id); if(i<0) return;
+      tasks[i].done = !tasks[i].done; save(); render();
+    }
+
+    function deleteTask(id){
+      tasks = tasks.filter(t=>t.id!==id); save(); render();
+    }
+
+    function openEditPrompt(id){
+      const t = tasks.find(x=>x.id===id); if(!t) return;
+      // simple prompt edits
+      const newTitle = prompt('Edit task title', t.title); if(newTitle===null) return; t.title = newTitle.trim() || t.title;
+      const newDue = prompt('Edit due date (YYYY-MM-DD) or leave blank', t.due || ''); if(newDue===null) return; t.due = newDue.trim() || null;
+      const newPriority = prompt('Priority (low / medium / high)', t.priority); if(newPriority===null) return; if(['low','medium','high'].includes(newPriority.trim())) t.priority = newPriority.trim();
+      save(); render();
+    }
+
+    function updateProgress(){
+      const total = tasks.length; if(total===0){ progressBar.style.width='0%'; progressPercent.textContent='0%'; return; }
+      const done = tasks.filter(t=>t.done).length; const pct = Math.round((done/total)*100);
+      progressBar.style.width = pct + '%'; progressPercent.textContent = pct + '%';
+    }
+
+    // Simple helper to prefill some demo tasks (only if empty)
+    function seedIfEmpty(){
+      if(tasks.length>0) return;
+      const today = new Date(); const td = today.toISOString().slice(0,10);
+      const tomorrow = new Date(); tomorrow.setDate(today.getDate()+1);
+      const tm = tomorrow.toISOString().slice(0,10);
+      tasks.push({id:uid(), title:'Finish IoT report', due:tm, priority:'high', done:false, created:new Date().toISOString()});
+      tasks.push({id:uid(), title:'Revise Python notes', due:td, priority:'medium', done:false, created:new Date().toISOString()});
+      tasks.push({id:uid(), title:'Buy groceries', due:null, priority:'low', done:false, created:new Date().toISOString()});
+      save();
+    }
+
+    // Run
+    seedIfEmpty();
+    init();
+  </script>
+</body>
+</html>
+
+
+
+
+
